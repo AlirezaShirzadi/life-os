@@ -19,3 +19,5 @@ To transfer device data, export from Settings, then sign in and restore the JSON
 ## Daily shortcuts
 
 Type in the task field and press Enter to save a task for the selected date. Choose New task for priority and repeat settings. Use Ctrl+K or ⌘K to search across tasks, notes, guides and commands or start a new item. Enter opens the top match. Escape closes the dialog. On phones, More opens the full navigation.
+
+Inside the editor Ctrl+S or ⌘S saves. Escape asks before discarding changed content.

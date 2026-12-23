@@ -3,7 +3,7 @@ import { DatePicker } from "./Calendar";
 import * as Dialog from "@radix-ui/react-dialog";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Copy, X, Star, Trash2 } from "lucide-react";
 import { repeats, type Item } from "./model";
 export const templates = [
@@ -63,11 +63,40 @@ export function Editor({
     if (!busy && (initial === item || confirm(t("Discard unsaved edits?"))))
       close();
   };
+  // Focus may still be moving out of the search portal on the first keystroke.
+  useLayoutEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.isComposing || e.repeat) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        e.preventDefault();
+        cancel();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!busy && item.title.trim() && item.day) save(item);
+      }
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
   return (
     <Dialog.Root open onOpenChange={cancel}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="editor" aria-describedby={undefined}>
+        <Dialog.Content
+          className="editor"
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            const input =
+              e.currentTarget instanceof HTMLElement
+                ? e.currentTarget.querySelector("input")
+                : null;
+            if (input) {
+              e.preventDefault();
+              input.focus();
+            }
+          }}
+        >
           <header>
             <Dialog.Title>
               {initial.version
@@ -233,6 +262,8 @@ export function Editor({
               </button>
             )}
             <button
+              aria-keyshortcuts="Control+S Meta+S"
+              title="Ctrl / ⌘ + S"
               className="primary"
               disabled={busy || !item.title.trim() || !item.day}
               onClick={() => save(item)}
