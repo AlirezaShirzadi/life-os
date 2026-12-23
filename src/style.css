@@ -164,7 +164,7 @@ p {
   top: 0;
   flex-direction: column;
   background: var(--paper);
-  border-right: 1px solid var(--edge);
+  border-inline-end: 1px solid var(--edge);
   width: 235px;
   flex-shrink: 0;
   height: 100dvh;
@@ -172,7 +172,7 @@ p {
   overflow: auto;
 }
 .rail .logo {
-  margin-left: 10px;
+  margin-inline-start: 10px;
 }
 .rail small {
   display: block;
@@ -194,7 +194,7 @@ p {
   background: var(--paper);
 }
 .bar small {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 main {
   max-width: 1180px;
@@ -359,7 +359,7 @@ pre {
   margin: 14px 0;
 }
 pre button {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 @media (min-width: 760px) {
   .toggle .rail {
@@ -427,4 +427,73 @@ pre button {
     --accent: #b1a3ff;
     color-scheme: dark;
   }
+}
+html[lang="fa"] body,
+html[lang="fa"] textarea[dir="auto"] {
+  font-family: "Vazirmatn Variable", sans-serif;
+  line-height: 1.85;
+}
+html[lang="fa"] :is(small, h1, h2, h3, .art span) {
+  letter-spacing: normal;
+}
+[dir="rtl"] :is(.month, .week, .welcome form) svg {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .banner {
+  background-image:
+    linear-gradient(270deg, #29205ef5, transparent 88%), url("./day.svg");
+}
+[dir="rtl"] .week small {
+  font-size: clamp(9px, 2.35vw, 13px);
+}
+.welcome header button {
+  width: auto;
+}
+.month {
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin-block: 10px;
+  width: 100%;
+}
+.month header {
+  justify-content: space-between;
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  gap: 3px;
+}
+.dates small {
+  font-size: clamp(9px, 2.3vw, 13px);
+}
+.dates button {
+  position: relative;
+  padding: 8px 0;
+}
+.marked:after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  background: currentColor;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.picker {
+  width: 100%;
+}
+.picker > button {
+  background: var(--bg);
+  width: 100%;
+  justify-content: start;
+}
+code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+article :is(p, li, h1, h2, h3) {
+  unicode-bidi: plaintext;
 }

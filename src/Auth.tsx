@@ -1,142 +1,157 @@
 import { useEffect, useState } from "react";
-import { Layers, ArrowRight, Monitor, Cloud } from "lucide-react";
+import { Layers, ArrowRight, LockKeyhole, Languages } from "lucide-react";
 import { cloud } from "./storage";
 import Workspace from "./Workspace";
+import { useLocale } from "./locale";
 export function Logo() {
   return (
-    <strong className="logo">
+    <strong className="logo" dir="ltr">
       <Layers />
       LifeOS
     </strong>
   );
 }
 export default function Auth() {
-  const [user, U] = useState(""),
-    [device, D] = useState(false),
-    [reset, R] = useState(false),
+  const { fa, t, L, C } = useLocale();
+  const [owner, O] = useState(""),
     [msg, M] = useState(""),
-    [pending, P] = useState(false);
+    [busy, B] = useState(false);
   useEffect(() => {
-    const sub = cloud?.auth.onAuthStateChange((event, session) => {
-      U(session?.user.id || "");
-      if (event === "PASSWORD_RECOVERY") R(true);
-      if (!session) R(false);
+    if (!cloud) return;
+    let generation = 0;
+    const sub = cloud.auth.onAuthStateChange((_event, session) => {
+      const seq = ++generation;
+      if (!session) {
+        O("");
+        return;
+      }
+      setTimeout(async () => {
+        if (seq !== generation) return;
+        const { data, error } = await cloud!
+          .from("life_owner")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+        if (seq !== generation) return;
+        if (data?.user_id === session.user.id) {
+          O(session.user.id);
+          M("");
+        } else {
+          O("");
+          M(
+            error
+              ? "Cannot reach the server."
+              : "Incorrect username or password.",
+          );
+        }
+        B(false);
+      }, 0);
     });
-    return () => sub?.data.subscription.unsubscribe();
+    return () => {
+      generation++;
+      sub.data.subscription.unsubscribe();
+    };
   }, []);
-  if (device || (user && !reset))
+  if (owner)
     return (
       <Workspace
-        key={device ? "device" : user}
-        device={device}
+        key={owner}
+        device={false}
         exit={async () => {
-          if (device) D(false);
-          else {
-            const result = await cloud!.auth.signOut({ scope: "local" });
-            if (result.error) throw result.error;
-          }
+          const result = await cloud!.auth.signOut({ scope: "local" });
+          if (result.error) throw result.error;
+          O("");
         }}
       />
     );
   return (
     <main className="welcome">
       <section>
-        <Logo />
+        <header className="justify-between">
+          <Logo />
+          <button
+            onClick={() => {
+              L(fa ? "en" : "fa");
+              C(fa ? "gregory" : "persian");
+            }}
+          >
+            <Languages />
+            {fa ? "English" : "فارسی"}
+          </button>
+        </header>
         <div>
-          <small>PERSONAL WORKSPACE</small>
-          <h1>
-            {reset
-              ? "New password"
-              : cloud
-                ? "Welcome back"
-                : "Welcome to LifeOS"}
-          </h1>
+          <small>{t("Personal workspace")}</small>
+          <h1>{t("Welcome back")}</h1>
           <p>
-            Plan your day, capture notes and keep your guides and commands close
-            at hand.
+            {fa
+              ? "برای دسترسی به برنامه‌ها، یادداشت‌ها و دانشنامه وارد شوید."
+              : "Sign in to access your planner, notes and knowledge base."}
           </p>
-          {cloud ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = new FormData(e.currentTarget),
-                  password = String(form.get("password")),
-                  email = String(form.get("email")).trim();
-                P(true);
-                M("");
-                try {
-                  const recovery =
-                    (e.nativeEvent as SubmitEvent).submitter?.id === "recover";
-                  const result = reset
-                    ? await cloud!.auth.updateUser({ password })
-                    : recovery
-                      ? await cloud!.auth.resetPasswordForEmail(email, {
-                          redirectTo: location.origin + location.pathname,
-                        })
-                      : await cloud!.auth.signInWithPassword({
-                          email,
-                          password,
-                        });
-                  if (result.error) throw result.error;
-                  if (recovery) M("Check your email for a recovery link.");
-                  else R(false);
-                } catch (err) {
-                  M((err as Error).message);
-                } finally {
-                  P(false);
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              B(true);
+              M("");
+              const f = new FormData(e.currentTarget),
+                username = String(f.get("username")).trim().toLowerCase();
+              if (!cloud || !/^[a-z0-9_]+$/.test(username)) {
+                M("Incorrect username or password.");
+                B(false);
+                return;
+              }
+              try {
+                const { error } = await cloud.auth.signInWithPassword({
+                  email: username + "@lifeos.example.com",
+                  password: String(f.get("password")),
+                });
+                if (error) {
+                  M(
+                    error.status === 400
+                      ? "Incorrect username or password."
+                      : "Cannot reach the server.",
+                  );
+                  B(false);
                 }
-              }}
-            >
-              {!reset && (
-                <label>
-                  Email
-                  <input type="email" name="email" required />
-                </label>
-              )}
-              <label>
-                Password
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={reset ? "new-password" : "current-password"}
-                  required={reset}
-                />
-              </label>
-              <button className="primary" disabled={pending}>
-                {reset ? "Update password" : "Sign in"}
-                <ArrowRight />
-              </button>
-              {!reset && (
-                <button id="recover" disabled={pending}>
-                  Forgot password?
-                </button>
-              )}
-              <p role="status">{msg}</p>
-            </form>
-          ) : (
-            <div className="notice">
-              <b>
-                <Cloud />
-                Cloud setup pending
-              </b>
-              <p>
-                This workspace saves only in this browser. Clearing site data
-                removes it. Export a backup in Settings.
-              </p>
-            </div>
-          )}
-          {!reset && (
-            <button className={cloud ? "" : "primary"} onClick={() => D(true)}>
-              <Monitor />
-              Open device-only workspace
+              } catch {
+                M("Cannot reach the server.");
+                B(false);
+              }
+            }}
+          >
+            <label>
+              {t("Username")}
+              <input
+                autoCapitalize="none"
+                autoComplete="username"
+                dir="ltr"
+                name="username"
+                required
+              />
+            </label>
+            <label>
+              {t("Password")}
+              <input
+                type="password"
+                dir="ltr"
+                autoComplete="current-password"
+                name="password"
+                required
+              />
+            </label>
+            <button className="primary" disabled={busy || !cloud}>
+              {t(busy ? "Signing in…" : "Sign in")}
               <ArrowRight />
             </button>
-          )}
+            <p role="alert">{t(msg)}</p>
+          </form>
         </div>
-        <p>LifeOS &nbsp; / &nbsp; Personal edition</p>
+        <p className="flex gap-2 items-center">
+          <LockKeyhole />
+          {t("Owner access only")}
+        </p>
       </section>
       <aside className="art">
-        <span>01 &nbsp; / &nbsp; DAYBREAK</span>
+        <span>{fa ? "۰۱ / سپیده‌دم" : "01 / DAYBREAK"}</span>
       </aside>
     </main>
   );

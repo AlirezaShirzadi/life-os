@@ -1,3 +1,4 @@
+import { LocaleProvider } from "./locale";
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
@@ -21,6 +22,8 @@ class Boundary extends Component<{ children: ReactNode }> {
 }
 createRoot(document.getElementById("root")!).render(
   <Boundary>
-    <Auth />
+    <LocaleProvider>
+      <Auth />
+    </LocaleProvider>
   </Boundary>,
 );

@@ -2,9 +2,11 @@
 
 [Open LifeOS](https://alirezashirzadi.github.io/life-os/) · [Builds](https://github.com/AlirezaShirzadi/life-os/actions)
 
-Plan a day, track recurring tasks, write Markdown runbooks and notes, and copy saved commands. Open the device workspace on a trusted browser to get started. Pick a day, use the plus beside Tasks, choose a repeat schedule and save. Use Knowledge base → New article for procedure templates. Star an item to move it to the top. Trash supports restore.
+LifeOS is a private planner behind a public sign-in page. Sign in with your owner username and password. Use the language button for فارسی or English. Settings stores the interface language, appearance, time zone and calendar. Open Calendar on the dashboard to choose a day. In the task editor click the start date to use the same calendar.
 
-**Storage matters.** Device mode uses IndexedDB on this browser profile. It survives refresh, but clearing site data can erase everything. Leaving device mode does not lock or erase it. Export private JSON from Settings regularly. Do not commit exports or store secrets. Cloud sign-in is available only on builds configured following [deployment](DEPLOYMENT.md). Workspaces are separate.
+**First sign-in** If you have old browser data, open Settings → Import previous device data in that same browser before changing preferences or creating entries. This copies the local records to an empty cloud workspace and preserves their original copy. Old IndexedDB data remains readable to anyone with that browser profile. JSON backups are private. Never commit them or store credentials in notes.
+
+See [server setup](DEPLOYMENT.md).
 
 ## Development
 

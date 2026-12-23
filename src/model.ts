@@ -1,3 +1,12 @@
+import {
+  PersianCalendar,
+  parseDate,
+  toCalendar,
+} from "@internationalized/date";
+export function calendarDate(d: string, cal: string) {
+  const date = parseDate(d);
+  return cal === "persian" ? toCalendar(date, new PersianCalendar()) : date;
+}
 export const kinds = [
   "Task",
   "Article",
@@ -23,6 +32,8 @@ export function blank(kind: Kind, day: string) {
     category: "",
     day,
     cadence: "Once",
+    calendar: "gregory" as "gregory" | "persian",
+    language: "en" as "fa" | "en",
     priority: "Normal",
     favorite: false,
     removed: false,
@@ -53,9 +64,13 @@ export function occurs(t: Item, d: string) {
     case "Weekly":
       return wd === new Date(t.day).getUTCDay();
     case "Monthly":
-      return d.slice(8) === t.day.slice(8);
-    case "Yearly":
-      return d.slice(5) === t.day.slice(5);
+    case "Yearly": {
+      const a = calendarDate(t.day, t.calendar),
+        b = calendarDate(d, t.calendar);
+      return (
+        a.day === b.day && (t.cadence === "Monthly" || a.month === b.month)
+      );
+    }
     default:
       return d === t.day;
   }

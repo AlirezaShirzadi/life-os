@@ -1,12 +1,21 @@
 import { openDB } from "idb";
 import { createClient } from "@supabase/supabase-js";
 import type { Item, Entry, Data } from "./model.ts";
-const env = import.meta.env || {};
+const env = import.meta.env
+  ? {
+      VITE_SUPABASE_URL:
+        import.meta.env.VITE_SUPABASE_URL ||
+        "https://mnsnmojqkrvroigikjyj.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY:
+        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        "sb_publishable_ctsnGmdkDtkOi1tiBCGi3Q_YMxwK4mA",
+    }
+  : {};
 export const cloud =
   env.VITE_SUPABASE_URL &&
   env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith("sb_publishable_")
     ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY, {
-        auth: { storageKey: "life-os-auth" },
+        auth: { storageKey: "life-os-auth", detectSessionInUrl: false },
       })
     : null;
 const local = () =>

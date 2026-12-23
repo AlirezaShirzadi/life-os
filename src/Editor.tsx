@@ -1,3 +1,5 @@
+import { useLocale } from "./locale";
+import { DatePicker } from "./Calendar";
 import * as Dialog from "@radix-ui/react-dialog";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
@@ -11,6 +13,7 @@ export const templates = [
   "Git Troubleshooting",
 ];
 export function CopyText({ value }: { value: string }) {
+  const { t } = useLocale();
   const [msg, M] = useState("Copy");
   return (
     <button
@@ -25,7 +28,7 @@ export function CopyText({ value }: { value: string }) {
       }}
     >
       <Copy />
-      {msg}
+      {t(msg)}
     </button>
   );
 }
@@ -50,13 +53,14 @@ export function Editor({
   error: string;
   busy: boolean;
 }) {
+  const { t, fa } = useLocale();
   const [item, I] = useState(initial),
     [preview, P] = useState(!!initial.version && initial.kind !== "Task");
   const patch = (p: Partial<Item>) => I({ ...item, ...p });
   const task = item.kind === "Task",
     command = item.kind === "Command";
   const cancel = () => {
-    if (!busy && (initial === item || confirm("Discard unsaved edits?")))
+    if (!busy && (initial === item || confirm(t("Discard unsaved edits?"))))
       close();
   };
   return (
@@ -66,16 +70,20 @@ export function Editor({
         <Dialog.Content className="editor" aria-describedby={undefined}>
           <header>
             <Dialog.Title>
-              {initial.version ? item.kind : "New " + item.kind.toLowerCase()}
+              {initial.version
+                ? t(item.kind)
+                : fa
+                  ? t(item.kind) + " جدید"
+                  : "New " + item.kind.toLowerCase()}
             </Dialog.Title>
             <button
-              aria-label="Favorite"
+              aria-label={t("Favorite")}
               aria-pressed={item.favorite}
               onClick={() => patch({ favorite: !item.favorite })}
             >
               <Star fill={item.favorite ? "#ffbf57" : "none"} />
             </button>
-            <button aria-label="Close" onClick={cancel}>
+            <button aria-label={t("Close")} onClick={cancel}>
               <X />
             </button>
           </header>
@@ -107,25 +115,27 @@ export function Editor({
             <>
               {item.kind === "Article" && !item.title && !item.body && (
                 <select
-                  aria-label="Template"
+                  aria-label={t("Template")}
                   value=""
                   onChange={(e) =>
                     patch({
                       title: e.target.value,
-                      body: "## Prerequisites\n[Tools and access]\n\n## Steps\n1. [First action]\n2. [Next action]\n\n## Verify\n[Expected result]\n\n## Troubleshooting\n[Recovery steps]",
+                      body: fa
+                        ? "## پیش‌نیازها\n[ابزارها و دسترسی‌ها]\n\n## مراحل\n1. [گام اول]\n2. [گام بعدی]\n\n## بررسی نتیجه\n[نتیجه مورد انتظار]\n\n## عیب‌یابی\n[راهکارها]"
+                        : "## Prerequisites\n[Tools and access]\n\n## Steps\n1. [First action]\n2. [Next action]\n\n## Verify\n[Expected result]\n\n## Troubleshooting\n[Recovery steps]",
                     })
                   }
                 >
                   <option disabled value="">
-                    Start with a template…
+                    {t("Start with a template…")}
                   </option>
-                  {templates.map((t) => (
-                    <option key={t}>{t}</option>
+                  {templates.map((name) => (
+                    <option key={name}>{t(name)}</option>
                   ))}
                 </select>
               )}
               <label>
-                Title
+                {t("Title")}
                 <input
                   dir="auto"
                   maxLength={200}
@@ -135,17 +145,26 @@ export function Editor({
               </label>
               {task && (
                 <div className="flex flex-wrap gap-3">
-                  <label>
-                    Start date
-                    <input
-                      type="date"
-                      value={item.day}
-                      onChange={(e) => patch({ day: e.target.value })}
-                    />
-                  </label>
+                  <DatePicker day={item.day} choose={(day) => patch({ day })} />
+                  {["Monthly", "Yearly"].includes(item.cadence) && (
+                    <label>
+                      {t("Calendar")}
+                      <select
+                        value={item.calendar}
+                        onChange={(e) =>
+                          patch({
+                            calendar: e.target.value as Item["calendar"],
+                          })
+                        }
+                      >
+                        <option value="persian">{t("Jalali")}</option>
+                        <option value="gregory">{t("Gregorian")}</option>
+                      </select>
+                    </label>
+                  )}
                   {(["cadence", "priority"] as const).map((k) => (
                     <label key={k}>
-                      {k === "cadence" ? "Repeat" : "Priority"}
+                      {t(k === "cadence" ? "Repeat" : "Priority")}
                       <select
                         value={item[k]}
                         onChange={(e) => patch({ [k]: e.target.value })}
@@ -154,7 +173,9 @@ export function Editor({
                           ? repeats
                           : ["Urgent", "High", "Normal", "Low"]
                         ).map((r) => (
-                          <option key={r}>{r}</option>
+                          <option key={r} value={r}>
+                            {t(r)}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -163,12 +184,13 @@ export function Editor({
               )}
               {task && initial.cadence !== "Once" && (
                 <p>
-                  Changes apply to the entire series. Completion history is kept
-                  by date.
+                  {fa
+                    ? "تغییرات روی همه تکرارها اعمال می‌شود. سابقه انجام هر روز حفظ می‌شود."
+                    : "Changes apply to the entire series. Completion history is kept by date."}
                 </p>
               )}
               <label>
-                {command ? "Shell / category" : "Category"}
+                {t(command ? "Shell / category" : "Category")}
                 <input
                   dir="auto"
                   value={item.category}
@@ -176,7 +198,7 @@ export function Editor({
                 />
               </label>
               <label>
-                {command ? "Command" : task ? "Details" : "Markdown"}
+                {t(command ? "Command" : task ? "Details" : "Markdown")}
                 <textarea
                   dir={command ? "ltr" : "auto"}
                   rows={task ? 3 : 9}
@@ -193,19 +215,21 @@ export function Editor({
                 disabled={busy}
                 onClick={() => {
                   if (
-                    confirm("Move this item and any recurring series to Trash?")
+                    confirm(
+                      t("Move this item and any recurring series to Trash?"),
+                    )
                   )
                     save({ ...initial, removed: true });
                 }}
               >
                 <Trash2 />
-                Trash
+                {t("Trash")}
               </button>
             )}
             <div className="grow" />
             {!task && (
               <button onClick={() => P(!preview)}>
-                {preview ? "Edit" : "Preview"}
+                {t(preview ? "Edit" : "Preview")}
               </button>
             )}
             <button
@@ -213,7 +237,7 @@ export function Editor({
               disabled={busy || !item.title.trim() || !item.day}
               onClick={() => save(item)}
             >
-              {busy ? "Saving…" : "Save"}
+              {t(busy ? "Saving…" : "Save")}
             </button>
           </footer>
         </Dialog.Content>

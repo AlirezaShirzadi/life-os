@@ -12,6 +12,8 @@ const schema = z.object({
         category: z.string(),
         day: z.iso.date(),
         cadence: z.enum(repeats),
+        calendar: z.enum(["gregory", "persian"]).default("gregory"),
+        language: z.enum(["fa", "en"]).default("en"),
         priority: z.string(),
         favorite: z.boolean(),
         removed: z.boolean(),

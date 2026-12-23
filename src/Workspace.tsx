@@ -1,3 +1,5 @@
+import { useLocale, type Lang, type Cal } from "./locale";
+import { Calendar } from "./Calendar";
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -52,8 +54,6 @@ const library: Partial<Record<Page, Kind>> = {
   "Quick notes": "Note",
 };
 const zones = Intl.supportedValuesOf("timeZone");
-const dateLabel = (d: string, opts: Intl.DateTimeFormatOptions) =>
-  new Date(d).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
 export default function Workspace({
   device,
   exit,
@@ -61,6 +61,18 @@ export default function Workspace({
   device: boolean;
   exit: () => Promise<void>;
 }) {
+  const {
+    fa,
+    lang,
+    cal,
+    t,
+    fmt: dateLabel,
+    n: num,
+    jalali,
+    L,
+    C,
+  } = useLocale();
+  const [showMonth, ShowMonth] = useState(false);
   const store = useMemo(() => storage(device), [device]);
   const [data, DataSet] = useState<Data>(),
     [page, PageSet] = useState<Page>("Dashboard"),
@@ -112,6 +124,12 @@ export default function Workspace({
     return () => window.removeEventListener("beforeunload", warn);
   }, [edit, busy]);
   const prefs = data?.items.find((i) => i.kind === "Settings");
+  useEffect(() => {
+    if (prefs) {
+      L(prefs.language ?? "en");
+      C(prefs.calendar ?? "gregory");
+    }
+  }, [prefs?.language, prefs?.calendar, L, C]);
   const zone =
     prefs?.category || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = useMemo(() => today(zone), [zone, tick]),
@@ -148,8 +166,8 @@ export default function Workspace({
   if (!data)
     return (
       <main>
-        {status || "Opening workspace…"}
-        <button onClick={exit}>Exit</button>
+        {status || t("Opening workspace…")}
+        <button onClick={exit}>{t("Exit")}</button>
       </main>
     );
   const all = data.items
@@ -179,11 +197,15 @@ export default function Workspace({
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
-  const settings = prefs || {
-    ...blank("Settings", now),
-    title: "Preferences",
-    body: theme,
-    category: zone,
+  const settings = {
+    ...(prefs || {
+      ...blank("Settings", now),
+      title: "Preferences",
+      body: theme,
+      category: zone,
+    }),
+    language: lang,
+    calendar: cal,
   };
   function row(i: Item, date?: string) {
     const checked = date && done(i, date);
@@ -193,7 +215,7 @@ export default function Workspace({
           <button
             disabled={busy}
             className={"check " + (checked ? "checked" : "")}
-            aria-label={"Complete " + i.title}
+            aria-label={t("Complete") + " " + i.title}
             aria-pressed={!!checked}
             onClick={() => run(() => store.record(i.id, date, !checked))}
           >
@@ -211,9 +233,9 @@ export default function Workspace({
           <small>
             {[
               i.category,
-              i.kind === "Task" && !daily ? i.day : "",
-              i.removed ? i.kind : "",
-              i.cadence !== "Once" ? i.cadence : "",
+              i.kind === "Task" && !daily ? dateLabel(i.day) : "",
+              i.removed ? t(i.kind) : "",
+              i.cadence !== "Once" ? t(i.cadence) : "",
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -222,7 +244,7 @@ export default function Workspace({
         {i.favorite && <Star fill="#ffbf57" />}
         {i.cadence !== "Once" && <Repeat />}
         {i.priority !== "Normal" && (
-          <small className="priority">{i.priority}</small>
+          <small className="priority">{t(i.priority)}</small>
         )}
         {i.removed ? (
           <button
@@ -230,7 +252,7 @@ export default function Workspace({
             onClick={() => save({ ...i, removed: false })}
           >
             <RotateCcw />
-            Restore
+            {t("Restore")}
           </button>
         ) : i.kind === "Command" ? (
           <CopyText value={i.body} />
@@ -244,10 +266,10 @@ export default function Workspace({
     return (
       <section className="card" key={title}>
         <header>
-          <h2>{title}</h2>
+          <h2>{t(title)}</h2>
           <button
-            aria-label={"Add " + k}
-            onClick={() => open(blank(k, selected))}
+            aria-label={t("Add") + " " + t(k)}
+            onClick={() => open({ ...blank(k, selected), calendar: cal })}
           >
             <Plus />
           </button>
@@ -255,9 +277,14 @@ export default function Workspace({
         {items.length ? (
           items.map((i) => row(i, dated ? selected : undefined))
         ) : (
-          <button className="empty" onClick={() => open(blank(k, selected))}>
+          <button
+            className="empty"
+            onClick={() => open({ ...blank(k, selected), calendar: cal })}
+          >
             <Plus />
-            Add {k === "Article" ? "an" : "a"} {k.toLowerCase()}
+            {fa
+              ? "افزودن " + t(k)
+              : "Add " + (k === "Article" ? "an" : "a") + " " + k.toLowerCase()}
           </button>
         )}
       </section>
@@ -273,16 +300,16 @@ export default function Workspace({
             <div key={p}>
               {[0, 3, 6].includes(n) && (
                 <small>
-                  {n === 0 ? "PLAN" : n === 3 ? "LIBRARY" : "WORKSPACE"}
+                  {t(n === 0 ? "PLAN" : n === 3 ? "LIBRARY" : "WORKSPACE")}
                 </small>
               )}
               <button
-                aria-label={p}
+                aria-label={t(p)}
                 className={page === p ? "active" : ""}
                 onClick={() => go(p)}
               >
                 <Icon />
-                <span>{p}</span>
+                <span>{t(p)}</span>
               </button>
             </div>
           );
@@ -292,25 +319,30 @@ export default function Workspace({
           onClick={() => exit().catch((e) => ErrorSet(e.message))}
         >
           <LogOut />
-          <span>{device ? "Leave device mode" : "Sign out"}</span>
+          <span>{t("Sign out")}</span>
         </button>
       </aside>
       <div className="content">
         <header className="bar">
-          <button aria-label="Toggle navigation" onClick={() => MenuSet(!menu)}>
+          <button
+            aria-label={t("Toggle navigation")}
+            onClick={() => MenuSet(!menu)}
+          >
             <Menu />
           </button>
-          <b>{page}</b>
+          <b>{t(page)}</b>
           <small>
-            {device
-              ? "Device only"
-              : !online
-                ? "Offline"
-                : busy
-                  ? "Saving…"
-                  : status
-                    ? "Sync failed"
-                    : "Cloud connected"}
+            {t(
+              device
+                ? "Device only"
+                : !online
+                  ? "Offline"
+                  : busy
+                    ? "Saving…"
+                    : status
+                      ? "Sync failed"
+                      : "Cloud connected",
+            )}
           </small>
         </header>
         <main
@@ -326,21 +358,44 @@ export default function Workspace({
                   <Sunrise />
                   {dateLabel(selected, {
                     weekday: "long",
+                    year: "numeric",
                     month: "long",
                     day: "numeric",
                   })}
                 </small>
                 <h1>
-                  {dash ? "My day" : selected === now ? "Today" : "Day plan"}
+                  {t(dash ? "My day" : selected === now ? "Today" : "Day plan")}
                 </h1>
                 <p>
-                  {count} of {scheduled.length} tasks complete
+                  {fa
+                    ? num(count) +
+                      " از " +
+                      num(scheduled.length) +
+                      " کار انجام شده"
+                    : count + " of " + scheduled.length + " tasks complete"}
                 </p>
                 <progress value={count} max={scheduled.length || 1} />
               </div>
+              <button
+                className="mt-3"
+                aria-expanded={showMonth}
+                onClick={() => ShowMonth(!showMonth)}
+              >
+                <CalendarDays />
+                {t("Calendar")} ·{" "}
+                {dateLabel(selected, { month: "long", year: "numeric" })}
+              </button>
+              {showMonth && (
+                <Calendar
+                  key={selected + cal}
+                  day={selected}
+                  choose={Day}
+                  marked={(d) => tasks.some((i) => occurs(i, d))}
+                />
+              )}
               <section className="week">
                 <button
-                  aria-label="Previous week"
+                  aria-label={t("Previous week")}
                   onClick={() => Day(shift(selected, -7))}
                 >
                   <ChevronLeft />
@@ -348,7 +403,8 @@ export default function Workspace({
                 {Array.from({ length: 7 }, (_, i) =>
                   shift(
                     selected,
-                    i - ((new Date(selected).getUTCDay() + 6) % 7),
+                    i -
+                      ((new Date(selected).getUTCDay() + (jalali ? 1 : 6)) % 7),
                   ),
                 ).map((d) => (
                   <button
@@ -358,25 +414,25 @@ export default function Workspace({
                     onClick={() => Day(d)}
                   >
                     <small>{dateLabel(d, { weekday: "short" })}</small>
-                    {Number(d.slice(8))}
+                    {dateLabel(d, { day: "numeric" })}
                   </button>
                 ))}
                 <button
-                  aria-label="Next week"
+                  aria-label={t("Next week")}
                   onClick={() => Day(shift(selected, 7))}
                 >
                   <ChevronRight />
                 </button>
               </section>
               {selected !== now && (
-                <button onClick={() => Day("")}>Back to today</button>
+                <button onClick={() => Day("")}>{t("Back to today")}</button>
               )}
               <div className="board">
                 <div>
                   {panel("Tasks", scheduled, "Task", true)}
                   {late.length > 0 && selected === now && (
                     <section className="card">
-                      <h2>Overdue</h2>
+                      <h2>{t("Overdue")}</h2>
                       {late.map((i) => row(i, i.day))}
                     </section>
                   )}
@@ -403,21 +459,47 @@ export default function Workspace({
             </>
           ) : page === "Settings" ? (
             <section className="card">
-              <h2>Preferences</h2>
+              <h2>{t("Preferences")}</h2>
               <label>
-                Appearance
+                {t("Language")}
+                <select
+                  disabled={busy}
+                  value={lang}
+                  onChange={(e) =>
+                    save({ ...settings, language: e.target.value as Lang })
+                  }
+                >
+                  <option value="fa">فارسی</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label>
+                {t("Calendar")}
+                <select
+                  disabled={busy}
+                  value={cal}
+                  onChange={(e) =>
+                    save({ ...settings, calendar: e.target.value as Cal })
+                  }
+                >
+                  <option value="persian">{t("Jalali")}</option>
+                  <option value="gregory">{t("Gregorian")}</option>
+                </select>
+              </label>
+              <label>
+                {t("Appearance")}
                 <select
                   value={theme}
                   disabled={busy}
                   onChange={(e) => save({ ...settings, body: e.target.value })}
                 >
-                  <option>system</option>
-                  <option>light</option>
-                  <option>dark</option>
+                  <option value="system">{t("system")}</option>
+                  <option value="light">{t("light")}</option>
+                  <option value="dark">{t("dark")}</option>
                 </select>
               </label>
               <label>
-                Time zone
+                {t("Time zone")}
                 <select
                   value={zone}
                   disabled={busy}
@@ -430,11 +512,13 @@ export default function Workspace({
                   ))}
                 </select>
               </label>
-              <h2>Storage</h2>
+              <h2>{t("Storage")}</h2>
               <p>
-                {device
-                  ? "Only in this browser. Clearing site data deletes this workspace. Export regularly."
-                  : "Supabase · Changes from other devices refresh on focus and every 30 seconds."}
+                {fa
+                  ? "همگام‌سازی با فضای ابری هر ۳۰ ثانیه و هنگام بازگشت به صفحه انجام می‌شود."
+                  : device
+                    ? "Only in this browser. Clearing site data deletes this workspace. Export regularly."
+                    : "Supabase · Changes from other devices refresh on focus and every 30 seconds."}
               </p>
               <button
                 className="primary"
@@ -450,59 +534,90 @@ export default function Workspace({
                   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
                 }}
               >
-                Export private backup
+                {t("Export private backup")}
               </button>
               {!data.items.length ? (
-                <label>
-                  Restore JSON into this empty workspace
-                  <input
+                <>
+                  <button
                     disabled={busy}
-                    type="file"
-                    accept=".json"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
+                    onClick={() => {
                       if (
-                        f &&
                         confirm(
-                          "Import this backup into " +
-                            (device
-                              ? "this browser"
-                              : "your Supabase account") +
-                            "?",
+                          fa
+                            ? "اطلاعات قبلی این مرورگر به حساب ابری منتقل شود؟"
+                            : "Copy previous LifeOS data from this browser to your cloud account?",
                         )
                       )
-                        run(async () =>
-                          store.restore(JSON.parse(await f.text())),
-                        );
+                        run(async () => {
+                          const old = await storage(true).read();
+                          if (!old.items.length)
+                            throw Error(
+                              fa
+                                ? "اطلاعاتی یافت نشد."
+                                : "No previous device data found.",
+                            );
+                          await store.restore(old);
+                        });
                     }}
-                  />
-                </label>
+                  >
+                    {t("Import previous device data")}
+                  </button>
+                  <label>
+                    {t("Restore JSON into this empty workspace")}
+                    <input
+                      disabled={busy}
+                      type="file"
+                      accept=".json"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (
+                          f &&
+                          confirm(
+                            fa
+                              ? "نسخه پشتیبان در حساب ابری بازیابی شود؟"
+                              : "Import this backup into " +
+                                  (device
+                                    ? "this browser"
+                                    : "your Supabase account") +
+                                  "?",
+                          )
+                        )
+                          run(async () =>
+                            store.restore(JSON.parse(await f.text())),
+                          );
+                      }}
+                    />
+                  </label>
+                </>
               ) : (
                 <p>
-                  {data.items.length} records. To prevent overwrites, backup
-                  imports are available only in an empty workspace.
+                  {fa
+                    ? num(data.items.length) +
+                      " مورد ذخیره شده است. بازیابی تنها در فضای خالی امکان‌پذیر است."
+                    : data.items.length +
+                      " records. Restore is available only in an empty workspace."}
                 </p>
               )}
             </section>
           ) : (
             <section className="card">
               <header>
-                <h2>{page}</h2>
+                <h2>{t(page)}</h2>
                 {page !== "Trash" && (
                   <button
                     className="primary"
-                    onClick={() => open(blank(kind, now))}
+                    onClick={() => open({ ...blank(kind, now), calendar: cal })}
                   >
                     <Plus />
-                    New {kind.toLowerCase()}
+                    {fa ? t(kind) + " جدید" : "New " + kind.toLowerCase()}
                   </button>
                 )}
               </header>
               <label className="find">
                 <Search />
                 <input
-                  placeholder={"Search " + page.toLowerCase()}
+                  placeholder={t("Search") + " " + t(page).toLowerCase()}
                   value={search}
                   onChange={(e) => SearchSet(e.target.value)}
                 />
@@ -521,7 +636,7 @@ export default function Workspace({
                   ),
                 )
               ) : (
-                <p>{search ? "No matches." : "Nothing here yet."}</p>
+                <p>{t(search ? "No matches." : "Nothing here yet.")}</p>
               )}
             </section>
           )}

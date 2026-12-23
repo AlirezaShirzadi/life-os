@@ -37,9 +37,9 @@ test("Postgres migration enforces single owner and isolates history", async () =
     a = crypto.randomUUID(),
     b = crypto.randomUUID();
   try {
-    await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$ select current_setting('app.uid')::uuid $$;
+    await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql as $$ select current_setting('app.uid')::uuid $$;
 grant usage on schema auth to authenticated;
-insert into auth.users values ('${a}'),('${b}');`);
+insert into auth.users(id) values ('${a}'),('${b}');`);
     await db.exec(
       readFileSync("supabase/migrations/202612230001_life.sql", "utf8"),
     );
@@ -47,8 +47,19 @@ insert into auth.users values ('${a}'),('${b}');`);
       readFileSync("supabase/migrations/202612230002_restore.sql", "utf8"),
     );
     await db.exec(
-      `insert into life_owner(user_id) values('${a}');set role authenticated;set app.uid='${a}';`,
+      readFileSync(
+        "supabase/migrations/202612230003_owner_calendar.sql",
+        "utf8",
+      ),
     );
+    await db.exec(
+      `update auth.users set email='other@example.com',email_confirmed_at=now() where id='${b}'`,
+    );
+    assert.equal((await db.query("select * from life_owner")).rows.length, 0);
+    await db.exec(
+      `update auth.users set email='alirezashirzadi@lifeos.example.com',email_confirmed_at=now() where id='${a}'`,
+    );
+    await db.exec(`set role authenticated;set app.uid='${a}';`);
     const payload = {
       items: [{ ...t, version: 1 }],
       history: [
@@ -102,4 +113,19 @@ test("backup validation rejects broken links and nonempty restore", async () => 
     /Inconsistent/,
   );
   await assert.rejects(db.restore(data), /empty workspace/);
+});
+test("Jalali leap day, Nowruz, monthly and yearly scheduling", async () => {
+  const { calendarDate } = await import("../src/model.ts");
+  const last = calendarDate("2025-03-20", "persian");
+  assert.deepEqual([last.year, last.month, last.day], [1403, 12, 30]);
+  assert.equal(last.add({ days: 1 }).toString(), "2025-03-21");
+  const start = {
+    ...t,
+    day: "2025-03-21",
+    calendar: "persian",
+    cadence: "Monthly",
+  };
+  assert(occurs(start, "2025-05-22"));
+  assert(!occurs(start, "2025-05-21"));
+  assert(occurs({ ...start, cadence: "Yearly" }, "2026-03-21"));
 });
