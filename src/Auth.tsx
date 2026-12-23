@@ -1,18 +1,33 @@
 import { useEffect, useState } from "react";
-import { Layers, ArrowRight, LockKeyhole, Languages } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  UserRound,
+  KeyRound,
+  MountainSnow,
+  ArrowRight,
+  LockKeyhole,
+  Languages,
+} from "lucide-react";
 import { cloud } from "./storage";
 import Workspace from "./Workspace";
 import { useLocale } from "./locale";
 export function Logo() {
   return (
     <strong className="logo" dir="ltr">
-      <Layers />
+      <MountainSnow />
       LifeOS
     </strong>
   );
 }
 export default function Auth() {
-  const { fa, t, L, C } = useLocale();
+  const { fa, t, L, C, cal } = useLocale();
+  const [reveal, Reveal] = useState(false);
+  const [clock, Clock] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => Clock(new Date()), 10000);
+    return () => clearInterval(timer);
+  }, []);
   const [owner, O] = useState(""),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
@@ -66,6 +81,7 @@ export default function Auth() {
     );
   return (
     <main className="welcome">
+      <div className="scenery" aria-hidden="true" />
       <section>
         <header className="justify-between">
           <Logo />
@@ -80,12 +96,11 @@ export default function Auth() {
           </button>
         </header>
         <div>
-          <small>{t("Personal workspace")}</small>
           <h1>{t("Welcome back")}</h1>
           <p>
             {fa
-              ? "برای دسترسی به برنامه‌ها، یادداشت‌ها و دانشنامه وارد شوید."
-              : "Sign in to access your planner, notes and knowledge base."}
+              ? "برای ادامه وارد فضای کار شخصی خود شوید."
+              : "Sign in to your personal workspace."}
           </p>
           <form
             onSubmit={async (e) => {
@@ -120,29 +135,41 @@ export default function Auth() {
           >
             <label>
               {t("Username")}
-              <input
-                autoCapitalize="none"
-                autoComplete="username"
-                dir="ltr"
-                name="username"
-                required
-              />
+              <span className="field">
+                <UserRound />
+                <input
+                  autoCapitalize="none"
+                  autoComplete="username"
+                  dir="ltr"
+                  name="username"
+                  required
+                />
+              </span>
             </label>
-            <label>
-              {t("Password")}
+            <label htmlFor="pass">{t("Password")}</label>
+            <div className="field">
+              <KeyRound />
               <input
-                type="password"
+                id="pass"
+                type={reveal ? "text" : "password"}
                 dir="ltr"
                 autoComplete="current-password"
                 name="password"
                 required
               />
-            </label>
+              <button
+                type="button"
+                aria-label={t(reveal ? "Hide password" : "Show password")}
+                onClick={() => Reveal(!reveal)}
+              >
+                {reveal ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
             <button className="primary" disabled={busy || !cloud}>
               {t(busy ? "Signing in…" : "Sign in")}
               <ArrowRight />
             </button>
-            <p role="alert">{t(msg)}</p>
+            {msg && <p role="alert">{t(msg)}</p>}
           </form>
         </div>
         <p className="flex gap-2 items-center">
@@ -150,8 +177,23 @@ export default function Auth() {
           {t("Owner access only")}
         </p>
       </section>
-      <aside className="art">
-        <span>{fa ? "۰۱ / سپیده‌دم" : "01 / DAYBREAK"}</span>
+      <aside className="clock">
+        <time dir="ltr">
+          {clock.toLocaleTimeString(fa ? "fa-IR" : "en-GB", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          })}
+        </time>
+        <span>
+          {clock.toLocaleDateString(fa ? "fa-IR" : "en-US", {
+            calendar: cal,
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </span>
       </aside>
     </main>
   );

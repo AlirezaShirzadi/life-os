@@ -1,7 +1,14 @@
+import { Launcher, tools, normalize } from "./Launcher";
 import { useLocale, type Lang, type Cal } from "./locale";
 import { Calendar } from "./Calendar";
 import { useEffect, useMemo, useState } from "react";
 import {
+  CloudCheck,
+  CloudOff,
+  LoaderCircle,
+  ArrowUp,
+  Ellipsis,
+  CircleCheck,
   LayoutDashboard,
   CalendarCheck,
   BookOpen,
@@ -72,6 +79,9 @@ export default function Workspace({
     L,
     C,
   } = useLocale();
+  const [launcher, Launch] = useState(false),
+    [quick, Quick] = useState(""),
+    [filter, Filter] = useState("All");
   const [showMonth, ShowMonth] = useState(false);
   const store = useMemo(() => storage(device), [device]);
   const [data, DataSet] = useState<Data>(),
@@ -115,14 +125,32 @@ export default function Workspace({
   }, [store, busy]);
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
-      if (edit || busy) {
+      if (edit || busy || quick.trim()) {
         e.preventDefault();
         e.returnValue = true;
       }
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [edit, busy]);
+  }, [edit, busy, quick]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !edit &&
+        data &&
+        !busy
+      ) {
+        e.preventDefault();
+        Launch(!launcher);
+      }
+      if (e.key === "Escape" && menu) MenuSet(false);
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [launcher, menu, edit, data, busy]);
+
   const prefs = data?.items.find((i) => i.kind === "Settings");
   useEffect(() => {
     if (prefs) {
@@ -134,6 +162,7 @@ export default function Workspace({
     prefs?.category || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = useMemo(() => today(zone), [zone, tick]),
     selected = day || now;
+  useEffect(() => Filter("All"), [selected, page]);
   const theme = prefs?.body || "system";
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -154,6 +183,8 @@ export default function Workspace({
   }
   const save = (i: Item) => run(() => store.save(i));
   const go = (p: Page) => {
+    ShowMonth(false);
+    window.scrollTo(0, 0);
     PageSet(p);
     SearchSet("");
     MenuSet(false);
@@ -161,13 +192,19 @@ export default function Workspace({
   };
   const open = (i: Item) => {
     ErrorSet("");
+    Launch(false);
+    MenuSet(false);
     Edit(i);
   };
   if (!data)
     return (
       <main>
-        {status || t("Opening workspace…")}
-        <button onClick={exit}>{t("Exit")}</button>
+        <div className="loading">
+          <Logo />
+          {!status && <LoaderCircle className="spin" />}
+          {status || t("Opening workspace…")}
+          {status && <button onClick={exit}>{t("Exit")}</button>}
+        </div>
       </main>
     );
   const all = data.items
@@ -192,10 +229,9 @@ export default function Workspace({
     (i) =>
       i.removed === (page === "Trash") &&
       (page === "Trash" || i.kind === kind) &&
-      [i.title, i.body, i.category, i.priority]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase()),
+      normalize(
+        [i.title, i.body, i.category, i.priority, t(i.priority)].join(" "),
+      ).includes(normalize(search)),
   );
   const settings = {
     ...(prefs || {
@@ -209,8 +245,14 @@ export default function Workspace({
   };
   function row(i: Item, date?: string) {
     const checked = date && done(i, date);
+    const Icon = i.kind === "Settings" ? Settings : tools[i.kind];
     return (
       <div className="row" key={i.id}>
+        {!date && (
+          <span className={"badge " + i.kind}>
+            <Icon />
+          </span>
+        )}
         {date && (
           <button
             disabled={busy}
@@ -233,7 +275,9 @@ export default function Workspace({
           <small>
             {[
               i.category,
-              i.kind === "Task" && !daily ? dateLabel(i.day) : "",
+              i.kind === "Task" && (!daily || date !== selected)
+                ? dateLabel(i.day)
+                : "",
               i.removed ? t(i.kind) : "",
               i.cadence !== "Once" ? t(i.cadence) : "",
             ]
@@ -244,7 +288,7 @@ export default function Workspace({
         {i.favorite && <Star fill="#ffbf57" />}
         {i.cadence !== "Once" && <Repeat />}
         {i.priority !== "Normal" && (
-          <small className="priority">{t(i.priority)}</small>
+          <small className={"priority " + i.priority}>{t(i.priority)}</small>
         )}
         {i.removed ? (
           <button
@@ -262,36 +306,138 @@ export default function Workspace({
       </div>
     );
   }
-  function panel(title: string, items: Item[], k: Kind, dated = false) {
+  function panel(
+    title: Page,
+    items: Item[],
+    k: Exclude<Kind, "Settings">,
+    dated = false,
+  ) {
+    const Icon = tools[k];
+    const visible = dated
+      ? items
+          .filter(
+            (i) => filter === "All" || done(i) === (filter === "Completed"),
+          )
+          .sort((a, b) => Number(done(a)) - Number(done(b)))
+      : items;
+    const hints = {
+      Note: fa ? "یک ایده بنویسید" : "Capture an idea",
+      Article: fa ? "اولین راهنما را بنویسید" : "Write your first guide",
+      Command: fa ? "یک دستور ذخیره کنید" : "Save a command",
+      Task: t("New task"),
+    };
+    const create = () => open({ ...blank(k, selected), calendar: cal });
     return (
-      <section className="card" key={title}>
+      <section key={title} className={"card module " + k}>
         <header>
+          <span className={"badge " + k}>
+            <Icon />
+          </span>
           <h2>{t(title)}</h2>
+          {items.length > 0 && !dated && (
+            <button className="all" onClick={() => go(title)}>
+              {t("View all")}
+            </button>
+          )}
           <button
+            className={dated ? "primary" : "plus"}
             aria-label={t("Add") + " " + t(k)}
-            onClick={() => open({ ...blank(k, selected), calendar: cal })}
+            onClick={create}
           >
             <Plus />
+            {dated && t("New task")}
           </button>
         </header>
-        {items.length ? (
-          items.map((i) => row(i, dated ? selected : undefined))
+        {dated && (
+          <>
+            <form
+              className="quick"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (quick.trim() && !busy)
+                  run(async () => {
+                    await store.save({
+                      ...blank("Task", selected),
+                      calendar: cal,
+                      title: quick.trim(),
+                    });
+                    Quick("");
+                    Filter("All");
+                  });
+              }}
+            >
+              <Plus />
+              <input
+                dir="auto"
+                maxLength={200}
+                aria-label={t("Quick task")}
+                disabled={busy}
+                value={quick}
+                onChange={(e) => Quick(e.target.value)}
+                placeholder={
+                  fa
+                    ? "کار جدید بنویسید و Enter بزنید…"
+                    : "Type a task and press Enter…"
+                }
+              />
+              <button
+                className={quick.trim() ? "primary" : ""}
+                disabled={busy || !quick.trim()}
+                aria-label={t("Quick add")}
+              >
+                <ArrowUp />
+              </button>
+            </form>
+            {items.length > 0 && (
+              <div className="filters">
+                {["All", "Remaining", "Completed"].map((f, j) => (
+                  <button
+                    key={f}
+                    aria-pressed={filter === f}
+                    onClick={() => Filter(f)}
+                  >
+                    {t(f)}{" "}
+                    <span>
+                      {num([items.length, items.length - count, count][j])}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {visible.length ? (
+          visible.map((i) => row(i, dated ? selected : undefined))
+        ) : dated ? (
+          <div className="quiet">
+            <CircleCheck />
+            {items.length
+              ? t(filter === "Remaining" ? "All done" : "No completed tasks")
+              : fa
+                ? "برای این روز کاری ثبت نشده است."
+                : "No tasks scheduled for this day."}
+          </div>
         ) : (
-          <button
-            className="empty"
-            onClick={() => open({ ...blank(k, selected), calendar: cal })}
-          >
-            <Plus />
-            {fa
-              ? "افزودن " + t(k)
-              : "Add " + (k === "Article" ? "an" : "a") + " " + k.toLowerCase()}
+          <button className="empty" onClick={create}>
+            {hints[k]}
+            <ArrowUpRight />
           </button>
         )}
       </section>
     );
   }
+  const percentage = scheduled.length
+    ? Math.round((count / scheduled.length) * 100)
+    : 0;
   return (
     <div className={"shell " + (menu ? "toggle" : "")}>
+      {menu && (
+        <button
+          className="scrim"
+          aria-label={t("Close")}
+          onClick={() => MenuSet(false)}
+        />
+      )}
       <aside className="rail">
         <Logo />
         {pages.map((p, n) => {
@@ -305,6 +451,7 @@ export default function Workspace({
               )}
               <button
                 aria-label={t(p)}
+                aria-current={p === page ? "page" : undefined}
                 className={page === p ? "active" : ""}
                 onClick={() => go(p)}
               >
@@ -316,7 +463,11 @@ export default function Workspace({
         })}
         <button
           className="mt-auto"
-          onClick={() => exit().catch((e) => ErrorSet(e.message))}
+          disabled={busy}
+          onClick={() => {
+            if (!quick.trim() || confirm(t("Discard unsaved edits?")))
+              exit().catch((e) => ErrorSet(e.message));
+          }}
         >
           <LogOut />
           <span>{t("Sign out")}</span>
@@ -331,18 +482,39 @@ export default function Workspace({
             <Menu />
           </button>
           <b>{t(page)}</b>
-          <small>
-            {t(
-              device
-                ? "Device only"
-                : !online
-                  ? "Offline"
-                  : busy
-                    ? "Saving…"
-                    : status
-                      ? "Sync failed"
-                      : "Cloud connected",
+          <button
+            className="lookup"
+            aria-label={t("Search workspace")}
+            onClick={() => {
+              MenuSet(false);
+              Launch(true);
+            }}
+          >
+            <Search />
+            <span>{t("Search workspace")}</span>
+            <kbd dir="ltr">Ctrl K</kbd>
+          </button>
+          <small className="sync" role="status">
+            {busy ? (
+              <LoaderCircle className="spin" />
+            ) : !online || status ? (
+              <CloudOff />
+            ) : (
+              <CloudCheck />
             )}
+            <span>
+              {t(
+                device
+                  ? "Device only"
+                  : !online
+                    ? "Offline"
+                    : busy
+                      ? "Saving…"
+                      : status
+                        ? "Sync failed"
+                        : "Cloud connected",
+              )}
+            </span>
           </small>
         </header>
         <main
@@ -354,30 +526,49 @@ export default function Workspace({
           {daily ? (
             <>
               <div className="banner art">
-                <small>
-                  <Sunrise />
-                  {dateLabel(selected, {
-                    weekday: "long",
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </small>
-                <h1>
-                  {t(dash ? "My day" : selected === now ? "Today" : "Day plan")}
-                </h1>
-                <p>
-                  {fa
-                    ? num(count) +
-                      " از " +
-                      num(scheduled.length) +
-                      " کار انجام شده"
-                    : count + " of " + scheduled.length + " tasks complete"}
-                </p>
-                <progress value={count} max={scheduled.length || 1} />
+                <div>
+                  <small>
+                    <Sunrise />
+                    {dateLabel(selected, {
+                      weekday: "long",
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </small>
+                  <h1>
+                    {t(
+                      selected !== now ? "Day plan" : dash ? "My day" : "Today",
+                    )}
+                  </h1>
+                  <p>
+                    {fa
+                      ? num(count) +
+                        " از " +
+                        num(scheduled.length) +
+                        " کار انجام شده"
+                      : count + " of " + scheduled.length + " tasks complete"}
+                  </p>
+                </div>
+                <div className="completion" aria-hidden="true">
+                  <svg viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="44" />
+                    <circle
+                      pathLength="100"
+                      strokeDasharray={percentage + " 100"}
+                      cx="50"
+                      cy="50"
+                      r="44"
+                    />
+                  </svg>
+                  <strong>
+                    {num(percentage)}
+                    {fa ? "٪" : "%"}
+                  </strong>
+                </div>
               </div>
               <button
-                className="mt-3"
+                className="monthButton"
                 aria-expanded={showMonth}
                 onClick={() => ShowMonth(!showMonth)}
               >
@@ -409,7 +600,11 @@ export default function Workspace({
                 ).map((d) => (
                   <button
                     key={d}
-                    className={d === selected ? "chosen" : ""}
+                    aria-pressed={d === selected}
+                    className={
+                      (d === selected ? "chosen " : "") +
+                      (tasks.some((i) => occurs(i, d)) ? "marked" : "")
+                    }
                     aria-label={d}
                     onClick={() => Day(d)}
                   >
@@ -427,7 +622,7 @@ export default function Workspace({
               {selected !== now && (
                 <button onClick={() => Day("")}>{t("Back to today")}</button>
               )}
-              <div className="board">
+              <div className={dash ? "board" : "focusBoard"}>
                 <div>
                   {panel("Tasks", scheduled, "Task", true)}
                   {late.length > 0 && selected === now && (
@@ -449,16 +644,16 @@ export default function Workspace({
                       .slice(0, 2)
                       .map(([p, k]) =>
                         panel(
-                          p,
+                          p as Page,
                           live.filter((i) => i.kind === k).slice(0, 4),
-                          k,
+                          k as Exclude<Kind, "Settings">,
                         ),
                       )}
                 </div>
               </div>
             </>
           ) : page === "Settings" ? (
-            <section className="card">
+            <section className="card prefs">
               <h2>{t("Preferences")}</h2>
               <label>
                 {t("Language")}
@@ -601,7 +796,7 @@ export default function Workspace({
               )}
             </section>
           ) : (
-            <section className="card">
+            <section className="card collection">
               <header>
                 <h2>{t(page)}</h2>
                 {page !== "Trash" && (
@@ -642,6 +837,33 @@ export default function Workspace({
           )}
         </main>
       </div>
+      <nav className="dock">
+        {(["Dashboard", "Today", "Tasks", "Quick notes"] as Page[]).map((p) => {
+          const Icon = nav[p];
+          return (
+            <button
+              key={p}
+              className={p === page ? "active" : ""}
+              onClick={() => go(p)}
+            >
+              <Icon />
+              {t(p)}
+            </button>
+          );
+        })}
+        <button onClick={() => MenuSet(!menu)} aria-expanded={menu}>
+          <Ellipsis />
+          {t("More")}
+        </button>
+      </nav>
+      {launcher && (
+        <Launcher
+          items={live}
+          open={open}
+          close={() => Launch(false)}
+          create={(k) => open({ ...blank(k, selected), calendar: cal })}
+        />
+      )}
       {edit && (
         <Editor
           initial={edit}

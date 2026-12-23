@@ -8,7 +8,7 @@ for (const width of [390, 1366])
       page.getByRole("button", { name, exact: true }).click();
     await click("English");
     await page.getByLabel("Username").fill("fixture");
-    await page.getByLabel("Password").fill("fixture-only");
+    await page.getByLabel("Password", { exact: true }).fill("fixture-only");
     await click("Sign in");
     await click("Add Task");
     await page.getByLabel("Title").fill("Read");
@@ -98,3 +98,50 @@ for (const width of [390, 1366])
     await page.locator(".picker .dates button").first().click();
     await expect(page.locator(".picker .dates")).toHaveCount(0);
   });
+
+for (const width of [390, 1366])
+  test(
+    "quick entry, filtering and keyboard search " + width,
+    async ({ page }) => {
+      await page.emulateMedia({
+        colorScheme: width === 390 ? "dark" : "light",
+        reducedMotion: "reduce",
+      });
+      await page.setViewportSize({ width, height: 820 });
+      await simulateOwner(page);
+      await page.goto("http://127.0.0.1:4173/life-os/");
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("English").click();
+      await button("Show password").click();
+      await expect(page.locator("#pass")).toHaveAttribute("type", "text");
+      await button("Hide password").click();
+      await page.getByLabel("Username").fill("fixture");
+      await page.getByLabel("Password", { exact: true }).fill("fixture-only");
+      await button("Sign in").click();
+      const quick = page.getByLabel("Quick task", { exact: true });
+      await quick.fill("کتاب هفته");
+      await quick.press("Enter");
+      await button("Complete کتاب هفته").click();
+      await expect(page.getByText("1 of 1 tasks complete")).toBeVisible();
+      await page.getByRole("button", { name: /Remaining/ }).click();
+      await expect(page.getByText("All done")).toBeVisible();
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("dialog").getByRole("textbox");
+      await search.fill("كتاب");
+      await expect(page.locator(".hits button")).toHaveCount(1);
+      await search.press("Enter");
+      await expect(page.getByLabel("Title")).toHaveValue("کتاب هفته");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      if (width === 390) {
+        await page
+          .locator(".dock")
+          .getByRole("button", { name: "Quick notes" })
+          .click();
+        await expect(button("New note")).toBeVisible();
+      }
+      expect(
+        await page.locator("body").evaluate((el) => el.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    },
+  );
