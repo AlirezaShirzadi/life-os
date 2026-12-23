@@ -376,7 +376,7 @@ export default function Workspace({
                 onChange={(e) => Quick(e.target.value)}
                 placeholder={
                   fa
-                    ? "کار جدید بنویسید و Enter بزنید…"
+                    ? "عنوان کار را وارد کنید…"
                     : "Type a task and press Enter…"
                 }
               />
@@ -847,7 +847,7 @@ export default function Workspace({
               onClick={() => go(p)}
             >
               <Icon />
-              {t(p)}
+              {fa && p === "Quick notes" ? "یادداشت‌ها" : t(p)}
             </button>
           );
         })}

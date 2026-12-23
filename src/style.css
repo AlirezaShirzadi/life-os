@@ -172,7 +172,8 @@ p {
   z-index: -1;
   background: url("./day.svg") center/cover;
 }
-[dir="rtl"] :is(.scenery, .banner:before) {
+html[dir="rtl"] .scenery,
+html[dir="rtl"] .banner::before {
   transform: scaleX(-1);
 }
 .welcome section {
@@ -1099,5 +1100,38 @@ textarea {
   *:after {
     animation: none !important;
     transition: none !important;
+  }
+}
+html[dir="rtl"] :is(.quick, .launcher) input:placeholder-shown {
+  direction: rtl;
+  text-align: right;
+}
+html[dir="rtl"] .completion strong {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[lang="fa"] .week small {
+  letter-spacing: -0.015em;
+}
+@media (max-width: 759px) {
+  .dock button {
+    white-space: nowrap;
+  }
+  .banner:before {
+    background-image:
+      linear-gradient(
+        90deg,
+        #0a2147ed,
+        #0f2c54a8 49%,
+        transparent 78%,
+        #061d415c
+      ),
+      url("./day.svg");
+  }
+  .banner small {
+    font-size: 11px;
+  }
+  .week button {
+    font-size: 15px;
   }
 }
