@@ -44,8 +44,29 @@ insert into auth.users values ('${a}'),('${b}');`);
       readFileSync("supabase/migrations/202612230001_life.sql", "utf8"),
     );
     await db.exec(
-      `insert into life_owner(user_id) values('${a}');set role authenticated;set app.uid='${a}';insert into life_items(id,kind,title,day) values ('${t.id}','Task','Read',current_date);insert into life_history(item,day,done) values ('${t.id}',current_date,true)`,
+      readFileSync("supabase/migrations/202612230002_restore.sql", "utf8"),
     );
+    await db.exec(
+      `insert into life_owner(user_id) values('${a}');set role authenticated;set app.uid='${a}';`,
+    );
+    const payload = {
+      items: [{ ...t, version: 1 }],
+      history: [
+        {
+          item: t.id,
+          day: t.day,
+          id: crypto.randomUUID(),
+          done: true,
+          changed_at: new Date().toISOString(),
+        },
+      ],
+    };
+    await db.query("select public.life_restore($1::jsonb)", [
+      JSON.stringify(payload),
+    ]);
+    assert.equal((await db.query("select * from life_history")).rows.length, 1);
+    await assert.rejects(db.exec(`select public.life_restore('{}'::jsonb)`));
+    await db.exec(`select 1`);
     assert.equal((await db.query("select * from life_items")).rows.length, 1);
     await db.exec(`set app.uid='${b}'`);
     for (const table of ["life_items", "life_history", "life_owner"])
@@ -68,4 +89,17 @@ insert into auth.users values ('${a}'),('${b}');`);
   } finally {
     await db.close();
   }
+});
+test("backup validation rejects broken links and nonempty restore", async () => {
+  const db = storage(true);
+  const data = await db.read();
+  await assert.rejects(db.restore({ ...data, items: [] }), /nonempty/);
+  await assert.rejects(
+    db.restore({
+      ...data,
+      history: [{ ...data.history[0], item: crypto.randomUUID() }],
+    }),
+    /Inconsistent/,
+  );
+  await assert.rejects(db.restore(data), /empty workspace/);
 });

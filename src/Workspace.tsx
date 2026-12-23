@@ -452,6 +452,38 @@ export default function Workspace({
               >
                 Export private backup
               </button>
+              {!data.items.length ? (
+                <label>
+                  Restore JSON into this empty workspace
+                  <input
+                    disabled={busy}
+                    type="file"
+                    accept=".json"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (
+                        f &&
+                        confirm(
+                          "Import this backup into " +
+                            (device
+                              ? "this browser"
+                              : "your Supabase account") +
+                            "?",
+                        )
+                      )
+                        run(async () =>
+                          store.restore(JSON.parse(await f.text())),
+                        );
+                    }}
+                  />
+                </label>
+              ) : (
+                <p>
+                  {data.items.length} records. To prevent overwrites, backup
+                  imports are available only in an empty workspace.
+                </p>
+              )}
             </section>
           ) : (
             <section className="card">

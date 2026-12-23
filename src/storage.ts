@@ -58,6 +58,28 @@ export function storage(device: boolean) {
         history: await rows<Entry>("life_history", "changed_at"),
       };
     },
+    async restore(input: unknown) {
+      const { validateBackup } = await import("./backup.ts");
+      const payload = validateBackup(input);
+      if (!device) {
+        const { error } = await cloud!.rpc("life_restore", { payload });
+        if (error) throw error;
+        return;
+      }
+      const db = await local();
+      try {
+        const tx = db.transaction(["items", "history"], "readwrite");
+        if (await tx.objectStore("items").count())
+          throw Error("Restore requires an empty workspace.");
+        await Promise.all([
+          ...payload.items.map((i) => tx.objectStore("items").add(i)),
+          ...payload.history.map((i) => tx.objectStore("history").add(i)),
+          tx.done,
+        ]);
+      } finally {
+        db.close();
+      }
+    },
     async save(item: Item) {
       if (!item.title.trim() || item.title.length > 200 || !item.day)
         throw Error("Enter a title and date.");

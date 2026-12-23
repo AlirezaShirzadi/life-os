@@ -16,7 +16,7 @@ export const repeats = [
 ];
 export function blank(kind: Kind, day: string) {
   return {
-    id: crypto.randomUUID(),
+    id: String(crypto.randomUUID()),
     kind,
     title: "",
     body: "",
