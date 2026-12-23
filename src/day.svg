@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#29205e"/><stop offset=".34" stop-color="#7665d0"/><stop offset=".56" stop-color="#f8a7ae"/><stop offset=".7" stop-color="#ffce9d"/></linearGradient>
+<linearGradient id="lake" x2="0" y2="1"><stop stop-color="#f9adc8"/><stop offset="1" stop-color="#5145a2"/></linearGradient>
+<filter id="grain"><feTurbulence baseFrequency=".48" numOctaves="3"/></filter>
+<path id="pine" d="M0 0l-10 29h4l-10 19h6l-12 21H22L10 48h6L6 29h4Z"/>
+<g id="trees"><use href="#pine" x="0"/><use href="#pine" x="17" y="12"/><use href="#pine" x="43" y="-19"/><use href="#pine" x="65" y="9"/><use href="#pine" x="83" y="-4"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1000V800H0Z"/>
+<g fill="none" stroke="#fff" opacity=".22"><circle cx="650" cy="369" r="220"/><circle cx="650" cy="369" r="300"/></g>
+<circle fill="#fff1cb" cx="650" cy="369" r="81"/>
+<path fill="#fff" d="M521 181l2 9 9 2-9 2-2 9-2-9-9-2 9-2zm260 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM354 90h3v3h-3zm460 23h3v3h-3zM370 275h4v4h-4z"/>
+<path fill="#ac79bc" d="M0 260L180 349 285 319 420 393 508 356 646 444 816 349 1000 288V650H0"/>
+<path fill="#7254ac" d="M0 330Q190 302 403 428L517 408 610 462 747 407 793 412 1000 310V550H0"/>
+<path fill="#47378b" d="M0 341L130 395 211 380 336 451 451 478 510 502 737 482 920 398 1000 410V560H0"/>
+<path fill="url(#lake)" d="M0 510H1000V800H0Z"/>
+<path fill="#ffdfbc" d="M598 513h104l-32 4 60 4-120 3 19-4zm-5 24h110l-61 4zm20 19h81l-25 3zm-40 24h109l-42 3z"/>
+<g fill="#302768"><path d="M0 403Q215 490 463 518L0 610M1000 394L906 472 704 526 1000 570"/><use href="#trees" transform="translate(857 460) scale(.8)"/><use href="#trees" transform="translate(940 407)"/></g>
+<g fill="#211c50"><path d="M0 512L540 674H730L1000 534V800H0"/><use href="#trees" transform="translate(844 536) scale(1.7)"/><use href="#trees" transform="translate(766 610)"/><use href="#trees" transform="translate(70 448) scale(2)"/><use href="#trees" transform="translate(270 562)"/></g>
+<path d="M0 0H1000V800H0Z" filter="url(#grain)" opacity=".085"/></svg>
